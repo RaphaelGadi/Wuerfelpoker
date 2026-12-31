@@ -17,7 +17,9 @@ const fD=t=>new Date(t).toLocaleDateString('de-AT',{day:'2-digit',month:'2-digit
 const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 const json=(k,d)=>{try{return JSON.parse(ls.get(k))||d}catch(e){return d}};
 const API=String(window.WP_API||'');
-let key=ls.get('wp_key')||'',akey=ls.get('wp_akey')||'',rev=null,offline=false,writes=0,flushing=null;
+const ss={get(){try{return sessionStorage.getItem('wp_akey')}catch(e){return null}},set(v){try{sessionStorage.setItem('wp_akey',v)}catch(e){}}};
+ls.set('wp_akey','');
+let key=ls.get('wp_key')||'',akey=ss.get()||'',rev=null,offline=false,writes=0,flushing=null;
 let data={games:json('wp_cache',{})},queue=json('wp_queue',[]),view=ls.get('wp_view')||'spiel',cur=ls.get('wp_cur'),me=ls.get('wp_me')||null,adm=ls.get('wp_adm')==='1'&&!!akey,seen=null,sYear='all',sMode=null,sHide=new Set();
 async function call(action,extra,admin){
  const res=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...extra,key,action,admin:admin??(akey||undefined)}),redirect:'follow',cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});
@@ -31,7 +33,7 @@ function setCell(o){writes++;queue=queue.filter(q=>!(q.id===o.id&&q.p===o.p&&q.r
 function flush(){return flushing||=(async()=>{
  while(queue.length){const o=queue[0];
   try{await call('set',o);setOffline(false)}
-  catch(e){if(!['closed','input','missing'].includes(e.code)){setOffline(true);break}msg('Nicht gespeichert: Spiel beendet')}
+  catch(e){if(!['closed','input','missing','admin','daten'].includes(e.code)){setOffline(true);break}msg(e.code==='admin'?'Ändern nur mit Admin':'Nicht gespeichert: '+why(e));rev=null}
   writes++;queue=queue.filter(q=>q!==o);ls.set('wp_queue',JSON.stringify(queue))}
 })().finally(()=>flushing=null)}
 async function sync(){
@@ -58,7 +60,9 @@ window.addEventListener('online',()=>poll());
 // Aktion, die eine Verbindung braucht
 async function act(action,extra){
  try{const j=await call(action,extra);writes++;await sync();return j}
- catch(e){if(e.code==='admin'){akey='';ls.set('wp_akey','');setMe('');render();msg('Admin-Code nötig')}else if(e.code!=='auth')msg(e.code==='incomplete'?'Noch nicht alle Felder voll':'Keine Verbindung')}}
+ catch(e){if(e.code==='admin'){akey='';ss.set('');setMe('');render();msg('Admin-Code nötig')}else if(e.code!=='auth')msg(why(e))}}
+// 10 Meldung des Servers statt immer "Keine Verbindung"
+const why=e=>!e.code?'Keine Verbindung':({incomplete:'Noch nicht alle Felder voll',closed:'Spiel beendet',missing:'Spiel nicht gefunden',input:'Ungültige Eingabe',belegt:'Server belegt, nochmal versuchen',daten:'Spieldaten defekt'})[e.code]||'Fehler: '+e.code;
 
 function colorOf(p){
  if(FIX[p])return FIX[p];
@@ -87,7 +91,7 @@ const onC=p=>p==='RA'?'#1C1C1E':'#fff';
 function setMe(v){adm=v==='*';me=adm?null:v||null;ls.set('wp_me',me||'');ls.set('wp_adm',adm?'1':'')}
 function chooseAdmin(){if(akey){setMe('*');render();return}render();
  pk.innerHTML='<h3>Admin-Code</h3><form class="pick" id="af"><input id="ac" type="password" autocomplete="off" aria-label="Admin-Code"><button>OK</button></form><button class="btn gh" data-a="x">Abbrechen</button>';ov.classList.add('on');$('#ac').focus();
- $('#af').onsubmit=async e=>{e.preventDefault();const c=$('#ac').value;try{await call('admin',{},c);akey=c;ls.set('wp_akey',c);close();setMe('*');render()}catch(x){$('#ac').value='';msg(x.code==='admin'?'Code falsch':'Keine Verbindung')}}}
+ $('#af').onsubmit=async e=>{e.preventDefault();const c=$('#ac').value;try{await call('admin',{},c);akey=c;ss.set(c);close();setMe('*');render()}catch(x){$('#ac').value='';msg(x.code==='admin'?'Code falsch':'Keine Verbindung')}}}
 const clearable=(g,p,r,c)=>has(g,p,r,c)&&!fixed(g,p,r,c)&&!(c<2&&(mode(g)==='frei'?has(g,p,r,c+1):mode(g)==='spalte'&&started(g,p,c+1)));
 function gaps(g){const s={};for(const p of g.players)s[p]=[0,1,2].map(c=>ROWS.reduce((a,r)=>a+(val(g,p,r.k,c)||0),0));
  // jede Spalte ist eine eigene, unabhängige Runde: Platz und Abstand zur besten Spaltensumme
@@ -256,7 +260,7 @@ function drawChart(){
 const ov=$('#ov'),pk=$('#pk');
 function close(){ov.classList.remove('on')}
 ov.addEventListener('click',e=>{if(e.target===ov)close()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')close();if(e.key==='Enter'&&e.target.id==='newName'){e.preventDefault();pk.querySelector('[data-a=add]').click();$('#newName').focus()}});
 
 function openPicker(p,rk,c,more){
  const g=data.games[cur],r=ROWS.find(x=>x.k===rk),v=val(g,p,rk,c);
@@ -282,7 +286,7 @@ function showPodium(id){
  pk.innerHTML=`<h2>Spiel beendet</h2>${[0,1,2].map(round).join('')}<button class="btn" data-a="x">Fertig</button>`;ov.classList.add('on');
 }
 async function finish(){const id=cur;hideUndo();await flush();if(queue.length){msg('Keine Verbindung');return}
- try{await call('finish',{id})}catch(e){msg(e.code==='incomplete'?'Noch nicht alle Felder voll':'Keine Verbindung');return}
+ try{await call('finish',{id})}catch(e){msg(why(e));return}
  writes++;cur=null;view='verlauf';try{await sync()}catch(e){}showPodium(id)}
 function openNew(){const last=doneGames()[0]||openGames()[0];sel=last?[...last.players]:[];nm=last?mode(last):'frei';drawNew();ov.classList.add('on')}
 function drawNew(){
@@ -316,7 +320,7 @@ document.addEventListener('click',async e=>{
  else if(a==='me'){setMe(b.dataset.p);render()}
  else if(a==='new')openNew();
  else if(a==='tg'){const p=b.dataset.p;sel=sel.includes(p)?sel.filter(x=>x!==p):[...sel,p];drawNew()}
- else if(a==='add'){const v=$('#newName').value.trim().toUpperCase();if(v&&!sel.includes(v)&&sel.length<6)sel.push(v);drawNew()}
+ else if(a==='add'){const v=$('#newName').value.trim().toUpperCase();if(/^[A-ZÄÖÜ0-9]{1,4}$/.test(v)&&!sel.includes(v)&&sel.length<6)sel.push(v);drawNew()}
  else if(a==='go'){if(sel.length<2)return;b.disabled=true;const j=await act('create',{players:sel,mode:nm});if(j){cur=j.id;ls.set('wp_cur',cur);close();view='spiel';render()}else b.disabled=false}
  else if(a==='finish')await finish();
  else if(a==='end'){const g=data.games[cur];if(g&&complete(g))await finish();else confirmBox('Spiel nicht fertig. Beenden löscht es. Trotzdem beenden?','del2')}
