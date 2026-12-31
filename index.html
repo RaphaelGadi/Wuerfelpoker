@@ -13,12 +13,12 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <title>Würfelpoker</title>
 <style>
-:root{color-scheme:light;--bg:#F2F2F7;--card:#fff;--ink:#1C1C1E;--mut:#8E8E93;--ln:#E5E5EA;--ac:#146C43;--st:#F7F7FA;--lk:#ECECF0;--red:#E5484D;--zr:#FFE9E7;--grn:#1F9D55}
+:root{color-scheme:light;--bg:#F2F2F7;--card:#fff;--ink:#1C1C1E;--mut:#636366;--ln:#E5E5EA;--ac:#146C43;--st:#F7F7FA;--lk:#ECECF0;--red:#E5484D;--zr:#FFE9E7;--grn:#1F9D55}
 :root,:root[data-theme=dark],:root[data-theme=light]{color-scheme:light}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,"SF Pro Text",Inter,system-ui,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
 button,select,input{font:inherit;color:inherit;-webkit-tap-highlight-color:transparent}
-button{cursor:pointer}
+button{cursor:pointer;touch-action:manipulation}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
 .wrap{max-width:1240px;margin:0 auto;padding:0 max(2.5vw,12px)}
 .card{background:var(--card);border-radius:20px;box-shadow:0 2px 10px rgba(0,0,0,.05)}
@@ -26,22 +26,22 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 header{position:sticky;top:0;z-index:5;background:rgba(242,242,247,.92);backdrop-filter:blur(12px)}
-.top{display:flex;align-items:flex-end;gap:10px;padding:6px 0 4px}
+.top{display:flex;align-items:center;gap:10px;padding:6px 0}
+.ttl{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px}
 .top h1{font-size:20px;line-height:1.05;font-weight:800;letter-spacing:-.4px;margin:0}
 .sub{font-size:11px;font-weight:600;color:var(--mut)}
-.me{margin-left:auto;display:flex;align-items:center;gap:6px;background:var(--card);border-radius:999px;padding:3px 4px 3px 12px;font-size:14px;font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.06)}
-.me select{border:0;background:var(--st);border-radius:999px;padding:6px 10px;min-height:34px;min-width:9ch;font-weight:800;font-size:15px}
-nav{display:flex;gap:4px;padding:4px;margin-bottom:6px;background:var(--card);border-radius:999px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
-nav button{flex:1;border:0;background:none;border-radius:999px;min-height:36px;font-weight:700;font-size:15px;color:var(--mut);white-space:nowrap;transition:background .15s}
+#meSel{margin-left:auto;flex:none;border:0;border-radius:999px;padding:0 14px;min-height:44px;min-width:9ch;font-weight:800;font-size:16px;background:var(--card)}
+nav{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(8px + env(safe-area-inset-bottom));z-index:6;width:min(600px,calc(100% - 24px));display:flex;gap:4px;padding:4px;background:var(--card);border-radius:999px;box-shadow:0 2px 14px rgba(0,0,0,.14)}
+nav button{flex:1;border:0;background:none;border-radius:999px;min-height:48px;font-weight:700;font-size:15px;color:var(--mut);white-space:nowrap;transition:background .15s}
 nav button[aria-selected=true]{background:var(--ac);color:#fff}
 @media (max-height:500px){header{position:static}}
 
-main{padding:4px 0 40px}
+main{padding:4px 0 calc(84px + env(safe-area-inset-bottom))}
 h2{font-size:20px;font-weight:800;margin:0 0 10px}
 h3{font-size:17px;font-weight:800;margin:22px 4px 10px}
 .btn{border:0;border-radius:999px;background:var(--ac);color:#fff;font-weight:700;padding:10px 18px;min-height:44px}
 .btn.gh{background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 1px var(--ln)}
-.btn.red{background:var(--red)}
+.btn.red{background:var(--red)}.btn.gh.end{color:#C7343A}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .pad{padding:16px}
 .note{font-size:14px;color:var(--mut);margin:4px 0 12px}
@@ -52,13 +52,13 @@ h3{font-size:17px;font-weight:800;margin:22px 4px 10px}
 .cell{border:0;border-radius:12px;height:var(--ch,50px);padding:0;background:var(--st);font-size:min(24px,calc(var(--ch,50px)*.6));font-weight:700;text-align:center}
 .cell.e{background:#fff;box-shadow:inset 0 0 0 1px var(--ln);color:var(--mut)}
 .cell.nx{box-shadow:inset 0 0 0 2px var(--ac)}
-.cell.z{background:var(--zr);color:var(--red)}
+.cell.z{background:linear-gradient(to top right,transparent 47%,#C7343A 48%,#C7343A 52%,transparent 53%) var(--st);color:transparent}
 .cell.l{background:var(--lk);color:transparent;cursor:not-allowed}
 .tot{border-radius:12px;background:var(--st);text-align:center;font-size:20px;font-weight:800;padding:5px 0}
 .sheet .sp{grid-column:1/-1;height:4px}
 .band{grid-column:1/-1;display:grid;grid-template-columns:3.4em repeat(3,minmax(0,1fr));gap:6px;align-items:center;margin:-10px -10px 2px;padding:7px 10px;border-radius:20px 20px 0 0;background:var(--pc);color:var(--on)}
 .band b{font-size:17px;font-weight:800;padding-left:4px}.sheet .band .h{color:inherit;font-size:14px}
-.sheet .cell.nx{box-shadow:inset 0 0 0 2px var(--pc)}
+.sheet .cell.nx{background:color-mix(in srgb,var(--pc) 22%,#fff);box-shadow:inset 0 0 0 2px var(--pc)}
 .sheet .tot{background:color-mix(in srgb,var(--pc) 18%,#fff)}
 .stand{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
 .tile{background:var(--card);border-radius:18px;padding:12px 14px;box-shadow:0 2px 10px rgba(0,0,0,.05)}
@@ -66,6 +66,16 @@ h3{font-size:17px;font-weight:800;margin:22px 4px 10px}
 .tile .k span:last-child{color:var(--mut)}
 .tile .p{font-size:28px;font-weight:800;line-height:1.15}
 .tile .d{display:flex;justify-content:space-between;font-size:13px;font-weight:700;color:var(--mut)}
+.stand.mini{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:0;background:var(--card);border-radius:18px;padding:4px 2px;box-shadow:0 2px 10px rgba(0,0,0,.05)}
+.mini .tile{box-shadow:none;padding:6px 1px;border-radius:0}
+.mini .k span{background:var(--pc);color:var(--on);border-radius:10px;padding:0 10px}
+.res .k span:first-child{color:var(--pc)}.mini .res .k span:first-child{color:var(--on)}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;padding:3px;margin-bottom:8px;background:#E3E3E9;border-radius:16px}
+.seg button{border:0;border-radius:13px;min-height:44px;background:none;font-weight:800;color:#48484A}
+.seg button[aria-pressed=true]{background:#fff;color:var(--ink)}
+.sheet.rnd{grid-template-columns:2em repeat(var(--n),minmax(0,1fr));gap:4px;padding:8px}
+.rnd .ph{display:flex;align-items:center;justify-content:center;min-height:36px;border-radius:12px;background:var(--pc);color:var(--on);font-weight:800}
+.rnd .rk{text-align:center;font-weight:800;line-height:1.2}.rnd .rk small{display:block;font-size:12px;color:var(--mut)}.rnd .rk .f{color:var(--c)}
 .bar{height:6px;border-radius:3px;background:var(--ln);margin-top:8px;overflow:hidden}
 .bar i{display:block;height:100%;border-radius:3px}
 .done{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:12px}
@@ -86,7 +96,7 @@ table.g{width:100%;border-collapse:separate;border-spacing:2px;table-layout:fixe
 .g td.o{background:#fff;box-shadow:inset 0 0 0 1px var(--ln)}
 .g td.v button{width:100%;height:100%;border:0;background:none;padding:0;font-weight:inherit}
 .g td.l{background:var(--lk)!important}
-.g td.z{background:var(--zr)!important;color:var(--red)}
+.g td.z{background:linear-gradient(to top right,transparent 46%,#C7343A 48%,#C7343A 52%,transparent 54%) var(--st)!important;color:transparent}
 .g td.nx{box-shadow:inset 0 0 0 2px var(--ac);background:#fff!important}
 .g td.ro button{cursor:default}
 .g tr.sp td{height:5px}
@@ -131,7 +141,7 @@ svg#pc{display:block;width:100%;height:230px}
 
 .ov{position:fixed;inset:0;background:rgba(0,0,0,.35);backdrop-filter:blur(2px);display:none;align-items:flex-end;justify-content:center;z-index:9}
 .ov.on{display:flex}
-.pk{width:min(620px,100%);background:var(--card);border-radius:24px 24px 0 0;padding:10px 16px calc(16px + env(safe-area-inset-bottom));max-height:88vh;overflow:auto;animation:up .2s ease-out}
+.pk{width:min(620px,100%);background:var(--card);border-radius:24px 24px 0 0;padding:10px 16px calc(16px + env(safe-area-inset-bottom));max-height:88vh;overflow:auto;overscroll-behavior:contain;animation:up .2s ease-out}
 .pk::before{content:"";display:block;width:40px;height:5px;border-radius:3px;background:var(--ln);margin:0 auto 12px}
 @keyframes up{from{transform:translateY(30px);opacity:.4}}
 .pk h3{font-size:22px;margin:0}
@@ -147,7 +157,7 @@ svg#pc{display:block;width:100%;height:230px}
 .pick input{font-size:16px;min-height:44px;border:1px solid var(--ln);border-radius:999px;padding:0 14px;width:9ch;background:#fff}
 .pick button.on{background:var(--ac);color:#fff}
 .order{font-weight:700;margin:8px 0 14px}
-.undo{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom));z-index:8;display:flex;align-items:center;gap:12px;background:var(--ac);color:#fff;border-radius:999px;padding:4px 6px 4px 18px;font-weight:700;white-space:nowrap}
+.undo{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(72px + env(safe-area-inset-bottom));z-index:8;display:flex;align-items:center;gap:12px;background:var(--ac);color:#fff;border-radius:999px;padding:4px 6px 4px 18px;font-weight:700;white-space:nowrap}
 .undo[hidden]{display:none}
 .undo button{border:0;border-radius:999px;background:#fff;color:var(--ink);font-weight:800;min-height:40px;padding:0 14px}
 .pod{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;align-items:end;text-align:center;font-weight:800}
@@ -164,18 +174,18 @@ header{padding-top:env(safe-area-inset-top)}
 <body>
 <header><div class="wrap">
  <div class="top">
-  <div><div class="sub" id="gameInfo">Kein Spiel offen</div><h1>Würfelpoker</h1></div>
-  <label class="me">Ich bin <select id="meSel" aria-label="Ich bin"></select></label>
+  <div class="ttl"><h1>Würfelpoker</h1><div class="sub" id="gameInfo">Kein Spiel offen</div></div>
+  <select id="meSel" aria-label="Ich bin"></select>
  </div>
+</div></header>
+
+<main class="wrap" id="main"></main>
  <nav role="tablist">
   <button role="tab" data-v="spiel" aria-selected="true">Spiel</button>
   <button role="tab" data-v="tabelle" aria-selected="false">Tabelle</button>
   <button role="tab" data-v="verlauf" aria-selected="false">Verlauf</button>
   <button role="tab" data-v="statistik" aria-selected="false">Statistik</button>
  </nav>
-</div></header>
-
-<main class="wrap" id="main"></main>
 
 
 <div class="undo" id="undo" role="status" hidden><span></span><button data-a="undo">Rückgängig</button></div>

@@ -104,7 +104,7 @@ const winners=(g,G,c)=>Math.max(...g.players.map(p=>G[p].sum[c]))>0?g.players.fi
 function rc(g,G,p,c){if(!winners(g,G,c).length)return '';const m=Math.max(...g.players.map(q=>G[q].rk[c]));
  return `class="f" style="--c:hsl(${m>1?Math.round(130*(m-G[p].rk[c])/(m-1)):130} 75% 38%)"`}
 function resTile(g,G,p){const x=G[p];
- return `<div class="tile res"><div class="k"><span style="color:${colorOf(p)}">${esc(p)}</span></div>
+ return `<div class="tile res"><div class="k" style="--pc:${colorOf(p)};--on:${onC(p)}"><span>${esc(p)}</span></div>
  <div class="cp">${[0,1,2].map(c=>`<span ${rc(g,G,p,c)}>${x.rk[c]}<i>.</i><small>${neg(x.gap[c])}</small></span>`).join('')}</div></div>`}
 const neg=x=>x?'<em>−</em>'+x:'0';
 const complete=g=>g.players.every(p=>ROWS.every(r=>[0,1,2].every(c=>has(g,p,r.k,c))));
@@ -117,34 +117,38 @@ function render(){
  if(g&&!ps.includes(me))me=null;
  if(g&&!me&&!adm&&ps.includes(ls.get('wp_me')))me=ls.get('wp_me');
  sel.innerHTML='<option value="">–</option>'+ps.map(p=>`<option${p===me?' selected':''}>${esc(p)}</option>`).join('')+`<option value="*"${adm?' selected':''}>Admin</option>`;
+ sel.style.background=me?colorOf(me):'';sel.style.color=me?onC(me):'';
  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===view));
  const m=$('#main');
  if(view==='verlauf')m.innerHTML=vHist();
  else if(view==='statistik')m.innerHTML=vStat();
  else if(!g)m.innerHTML=vLobby();
- else m.innerHTML=view==='spiel'?vMine(g):vTable(g);
+ else m.innerHTML=view==='spiel'?vMine(g):narrow.matches?vRound(g):vTable(g);
  fit();drawChart();
 }
 function fit(){
  const hd=document.querySelector('header');
  document.documentElement.style.setProperty('--hh',(getComputedStyle(hd).position==='sticky'?hd.offsetHeight:0)+'px');
- const s=document.querySelector('#main .sheet');
+ const s=document.querySelector('#main .sheet'),nh=document.querySelector('nav').offsetHeight+14;
  if(s){s.style.setProperty('--ch','50px');const rest=s.offsetHeight-10*50,top=s.getBoundingClientRect().top+window.scrollY;
-  s.style.setProperty('--ch',Math.max(30,Math.min(56,Math.floor((window.innerHeight-top-rest-6)/10)))+'px')}
+  s.style.setProperty('--ch',Math.max(30,Math.min(56,Math.floor((window.innerHeight-top-rest-nh)/10)))+'px')}
  const t=document.querySelector('#main #tw.full');if(!t)return;const g=data.games[cur];if(!g)return;
- const n=g.players.length,top=t.getBoundingClientRect().top+window.scrollY,avail=Math.max(320,window.innerHeight-top-16);
+ const n=g.players.length,top=t.getBoundingClientRect().top+window.scrollY,avail=Math.max(320,window.innerHeight-top-nh-10);
  const cw=(t.clientWidth-16)/(n*3+1.6+(n-1)*.45);
  const fs=Math.max(11,Math.min(cw*.5,avail/(14.6*1.9),30));
  t.style.setProperty('--fs',fs.toFixed(1)+'px');
  t.style.setProperty('--nh',t.querySelector('tr.nm').offsetHeight+2+'px')}
 window.addEventListener('resize',fit);
+// Handy: Tabelle je Runde, ab Tabletbreite alle drei
+const narrow=window.matchMedia('(max-width:699px)');
+narrow.addEventListener('change',()=>render());
 
 function vLobby(){
  return `<div class="card pad"><h2>Kein Spiel offen</h2><button class="btn" data-a="new">Neues Spiel</button></div>`;
 }
 
 function standing(g){
- const G=gaps(g);return `<div class="stand">${g.players.map(p=>resTile(g,G,p)).join('')}</div>`;
+ const G=gaps(g);return `<div class="stand mini">${g.players.map(p=>resTile(g,G,p)).join('')}</div>`;
 }
 function doneBar(g){return complete(g)?`<div class="card pad done"><b>Alle Felder voll</b><button class="btn" data-a="finish">Spiel abschließen</button></div>`:''}
 
@@ -160,12 +164,30 @@ function vMine(g){
  h+=`<div class="sp"></div><div class="lab"><b>Σ</b></div>${G.sum.map(v=>`<div class="tot">${v}</div>`).join('')}`;
  return doneBar(g)+`<div class="card"><div class="sheet" style="--pc:${colorOf(me)};--on:${onC(me)}"><div class="band"><b>${esc(me)}</b>${[0,1,2].map(c=>`<div class="h">${colHead(g,c)}</div>`).join('')}</div>${h}</div></div>`+standing(g)+gameTools();
 }
-function cellBtn(g,p,r,c){
+function cellBtn(g,p,r,c,own=true,bg=''){
  const v=val(g,p,r.k,c),l=locked(g,p,r.k,c);
- const k=v==null?(l?'l':'e nx'):(v===0?'z':'');
- return `<button class="cell ${k}" data-a="cell" data-p="${esc(p)}" data-r="${r.k}" data-c="${c}" ${l?'aria-disabled="true"':''} aria-label="${esc(p)} ${r.n} Spalte ${c+1}">${v==null?'':v}</button>`;
+ const k=v==null?(l?'l':own?'e nx':'e'):(v===0?'z':'');
+ return `<button class="cell ${k}" style="--pc:${colorOf(p)}${bg}" data-a="cell" data-p="${esc(p)}" data-r="${r.k}" data-c="${c}" ${l||!canEdit(p)?'aria-disabled="true"':''} aria-label="${esc(p)} ${r.n} Spalte ${c+1}${v===0?' gestrichen':v?' '+v:''}">${v==null?'':v}</button>`;
 }
-function gameTools(){return `<div class="row"><button class="btn" data-a="end">Spiel beenden</button><button class="btn gh" data-a="new">Neues Spiel</button></div>`}
+// Vergleich je Zeile über alle Spieler, gestrichene Felder zählen nicht
+function heat(g,r,c,v){if(!v)return '';const vs=g.players.map(p=>val(g,p,r.k,c)).filter(x=>x),a=Math.min(...vs),b=Math.max(...vs);
+ return `hsl(${vs.length>1&&b>a?Math.round(6+124*(v-a)/(b-a)):130} 70% 90%)`}
+let rnd=null,rndGame=null;
+function vRound(g){
+ const P=g.players,G=gaps(g);
+ if(rndGame!==g.id){rndGame=g.id;rnd=null}
+ // ohne eigene Wahl: erste noch offene Runde
+ const c=rnd??([0,1,2].find(i=>!P.every(p=>colFull(g,p,i)))??0);
+ let h='<span></span>'+P.map(p=>`<div class="ph" style="--pc:${colorOf(p)};--on:${onC(p)}">${esc(p)}</div>`).join('');
+ for(const r of ROWS){
+  if(r.k==='S')h+='<div class="sp"></div>';
+  h+=`<div class="lab"><b>${esc(r.k)}</b></div>`+P.map(p=>{const bg=heat(g,r,c,val(g,p,r.k,c));return cellBtn(g,p,r,c,p===me,bg?';background:'+bg:'')}).join('');
+ }
+ h+=`<div class="sp"></div><div class="lab"><b>Σ</b></div>${P.map(p=>`<div class="tot">${G[p].sum[c]}</div>`).join('')}`;
+ h+=`<span></span>${P.map(p=>`<div class="rk"><span ${rc(g,G,p,c)}>${winners(g,G,c).length?G[p].rk[c]+'.':'–'}</span><small>${neg(G[p].gap[c])}</small></div>`).join('')}`;
+ return doneBar(g)+`<div class="seg">${[0,1,2].map(i=>`<button data-a="rd" data-c="${i}" aria-pressed="${i===c}">Runde ${colHead(g,i)}</button>`).join('')}</div><div class="card"><div class="sheet rnd" style="--n:${P.length}">${h}</div></div>`;
+}
+function gameTools(){return `<div class="row"><button class="btn gh end" data-a="end">Spiel beenden</button><button class="btn gh" data-a="new">Neues Spiel</button></div>`}
 
 function vTable(g,full=true){
  const G=gaps(g),P=g.players,n=P.length,gp=i=>i?'<td class="gp"></td>':'';
@@ -175,12 +197,10 @@ function vTable(g,full=true){
  const sp=`<tr class="sp"><td colspan="${n*4}"></td></tr>`;
  for(const r of ROWS){
   if(r.k==='S')h+=sp;
-  // Vergleich je Zeile und Spalte über alle Spieler, gestrichene Felder zählen nicht
-  const rg=[0,1,2].map(c=>{const vs=P.map(p=>val(g,p,r.k,c)).filter(v=>v);return vs.length>1?[Math.min(...vs),Math.max(...vs)]:null});
   h+=`<tr><td class="r">${esc(r.k)}</td>`;
   P.forEach((p,i)=>{h+=gp(i);for(const c of [0,1,2]){
-   const v=val(g,p,r.k,c),l=locked(g,p,r.k,c),q=rg[c],ro=!canEdit(p);
-   const bg=v?`background:hsl(${q&&q[1]>q[0]?Math.round(6+124*(v-q[0])/(q[1]-q[0])):130} 70% 90%)`:'';
+   const v=val(g,p,r.k,c),l=locked(g,p,r.k,c),ro=!canEdit(p);
+   const bg=v?'background:'+heat(g,r,c,v):'';
    const k=v===0?' z':l?' l':v==null?' o'+(p===me&&full?' nx':''):'';
    h+=`<td class="v${k}${ro?' ro':''}" style="${bg}"><button data-a="cell" data-p="${esc(p)}" data-r="${r.k}" data-c="${c}" ${l||ro?'aria-disabled="true"':''} aria-label="${esc(p)} ${r.n} Spalte ${c+1}">${v==null?'':v}</button></td>`}});
   h+='</tr>'}
@@ -316,6 +336,7 @@ document.addEventListener('click',async e=>{
  else if(a==='more')openPicker(pk.dataset.p,pk.dataset.r,+pk.dataset.c,!!b.dataset.m);
  else if(a==='undo'){const u=last;hideUndo();if(u&&u.id===cur)setCell({id:u.id,p:u.p,r:u.r,c:u.c,v:u.old})}
  else if(a==='x')close();
+ else if(a==='rd'){rnd=+b.dataset.c;render()}
  else if(a==='all'){view='tabelle';chooseAdmin()}
  else if(a==='me'){setMe(b.dataset.p);render()}
  else if(a==='new')openNew();
